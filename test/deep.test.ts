@@ -279,6 +279,8 @@ describe('--deep with nested ncurc files', () => {
     const tempDir = await makeTempDir()
     const pkgData = JSON.stringify({ dependencies: { express: '1' } })
     await fs.writeFile(path.join(tempDir, 'package.json'), pkgData, 'utf-8')
+    // stops the ncurc search here, otherwise a user ncurc in a parent dir (e.g. home) applies to the root package
+    await fs.writeFile(path.join(tempDir, '.ncurc.json'), '{}', 'utf-8')
     await fs.mkdir(path.join(tempDir, 'packages/sub1'), { recursive: true })
     await fs.writeFile(path.join(tempDir, 'packages/sub1/package.json'), pkgData, 'utf-8')
     await fs.writeFile(path.join(tempDir, 'packages/sub1/.ncurc.json'), JSON.stringify({ format: 'no-group' }), 'utf-8')
