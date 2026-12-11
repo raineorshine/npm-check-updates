@@ -103,6 +103,9 @@ async function upgradePackageData(
   latest?: Index<Version>,
   catalog?: boolean,
 ) {
+  // a package.json with catalogs is upgraded by walking the whole document
+  let hasJsonCatalogs = false
+
   // Check if this is a catalog file (pnpm-workspace.yaml or package.json with catalogs)
   if (pkgFile) {
     const fileExtension = path.extname(pkgFile)
@@ -167,9 +170,7 @@ async function upgradePackageData(
         !Array.isArray(parsed.workspaces) &&
         (parsed.workspaces.catalog || parsed.workspaces.catalogs)
 
-      if (hasTopLevelCatalogs || hasWorkspacesCatalogs) {
-        return upgradeJsonCatalogDependencies(pkgFile, current, upgraded)
-      }
+      hasJsonCatalogs = Boolean(hasTopLevelCatalogs || hasWorkspacesCatalogs)
     }
   }
 
@@ -177,7 +178,11 @@ async function upgradePackageData(
   // https://github.com/raineorshine/npm-check-updates/issues/1332
   const depSections = [...resolveDepSections(options.dep), 'overrides']
 
-  let newPkgData = replaceDependencySections(pkgData, depSections, current, upgraded, options, latest)
+  // the catalog walk covers the dependency sections too, but not packageManager or devEngines below
+  let newPkgData =
+    pkgFile && hasJsonCatalogs
+      ? await upgradeJsonCatalogDependencies(pkgFile, current, upgraded)
+      : replaceDependencySections(pkgData, depSections, current, upgraded, options, latest)
 
   /**
    * Upgrades a single declaration outside of a { name: spec } section. current/upgraded are collapsed to
