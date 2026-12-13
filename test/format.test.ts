@@ -140,6 +140,37 @@ describe('format', () => {
     }
   })
 
+  it('--format changelog', async () => {
+    const stub = stubVersions({ 'ncu-test-v2': '2.0.0', 'ncu-test-tag': '1.1.0' }, { spawn: true })
+    const tempDir = await makeTempDir()
+    await fs.writeFile(
+      path.join(tempDir, 'package.json'),
+      JSON.stringify({ dependencies: { 'ncu-test-v2': '^1.0.0', 'ncu-test-tag': '^1.0.0' } }),
+      'utf-8',
+    )
+    /** Creates a fake installed package, so that no network request is needed. */
+    const installPackage = async (name: string, packageJson: object, files: string[] = []) => {
+      const dir = path.join(tempDir, 'node_modules', name)
+      await fs.mkdir(dir, { recursive: true })
+      await fs.writeFile(path.join(dir, 'package.json'), JSON.stringify({ name, version: '1.0.0', ...packageJson }))
+      for (const file of files) await fs.writeFile(path.join(dir, file), '')
+    }
+    await installPackage('ncu-test-v2', { repository: 'github:user/ncu-test-v2' }, ['CHANGELOG.md'])
+    await installPackage('ncu-test-tag', { repository: 'github:user/ncu-test-tag' })
+    try {
+      const { stdout } = await spawn('node', [bin, '--format', 'changelog'], {}, { cwd: tempDir })
+      expect(stdout).toContain('https://github.com/user/ncu-test-v2/blob/HEAD/CHANGELOG.md')
+      expect(stdout).toContain('https://github.com/user/ncu-test-tag/releases?q=1.1.0&expanded=true')
+
+      // off by default
+      const { stdout: stdoutDefault } = await spawn('node', [bin], {}, { cwd: tempDir })
+      expect(stdoutDefault).not.toContain('https://github.com/user/')
+    } finally {
+      await removeDir(tempDir)
+      stub.restore()
+    }
+  })
+
   it('--format homepage', async () => {
     const tempDir = await makeTempDir()
     const pkgFile = path.join(tempDir, 'package.json')

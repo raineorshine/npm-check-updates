@@ -15,7 +15,8 @@ import { type CooldownInfo, type VersionResult } from '../types/VersionResult.ts
 import { type VersionSpec } from '../types/VersionSpec.ts'
 import filterObject from './filterObject.ts'
 import formatTimeAgo from './formatTimeAgo.ts'
-import getPackageJson from './getPackageJson.ts'
+import getChangelogUrl from './getChangelogUrl.ts'
+import { findInstalledPackage } from './getPackageJson.ts'
 import getRepoUrl from './getRepoUrl.ts'
 import isFetchable from './isFetchable.ts'
 import { COOLDOWN_PATTERN } from './parseCooldown.ts'
@@ -215,11 +216,15 @@ export async function toDependencyTable({
       Object.keys(toDeps)
         .sort()
         .map(async dep => {
-          // load once and share between installedVersion, homepage, and repo to avoid reading the same package.json multiple times
-          const packageJson =
-            format?.includes('installedVersion') || format?.includes('homepage') || format?.includes('repo')
-              ? await getPackageJson(dep, { pkgFile })
+          // load once and share between installedVersion, homepage, repo, and changelog to avoid reading the same package.json multiple times
+          const installed =
+            format?.includes('installedVersion') ||
+            format?.includes('homepage') ||
+            format?.includes('repo') ||
+            format?.includes('changelog')
+              ? await findInstalledPackage(dep, { pkgFile })
               : null
+          const packageJson = installed?.packageJson ?? null
           // node_modules can hold a bogus version, so fall back to the declared spec.
           // semver.valid tolerates padding like a trailing CR, so that is checked separately.
           const installedVersion = format?.includes('installedVersion') ? packageJson?.version : undefined
@@ -247,6 +252,9 @@ export async function toDependencyTable({
           const homepageUrl = format?.includes('homepage') ? sanitizeForDisplay(packageJson?.homepage || '') : ''
           const repoUrl = format?.includes('repo')
             ? sanitizeForDisplay((await getRepoUrl(dep, packageJson ?? undefined, { pkgFile })) || '')
+            : ''
+          const changelogUrl = format?.includes('changelog')
+            ? sanitizeForDisplay((await getChangelogUrl(dep, to.replace(/^\W+/, ''), installed)) || '')
             : ''
           const diffUrl = format?.includes('diff')
             ? `${process.env.NCU_DIFF || 'https://npmdiff.dev'}/${encodeURIComponent(dep)}/${from.replace(/^\W+/, '')}/${to.replace(/^\W+/, '')}`
@@ -282,7 +290,7 @@ export async function toDependencyTable({
             toColorized,
             ...(showCooldownCol ? [cooldown] : []),
             ownerChanged,
-            ...[homepageUrl, repoUrl, diffUrl, publishTime].filter(x => x),
+            ...[homepageUrl, repoUrl, changelogUrl, diffUrl, publishTime].filter(x => x),
           ]
         }),
     ),

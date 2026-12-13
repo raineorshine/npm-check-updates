@@ -294,7 +294,7 @@ Options that take no arguments can be negated by prefixing them with `--no-`, e.
   </tr>
   <tr>
     <td><a href="#format">--format &lt;value&gt;</a></td>
-    <td>Modify the output formatting or show additional information. Specify one or more comma-delimited values: dep, group, ownerChanged, repo, time, lines, installedVersion, cooldown. <code>group</code> is the only value included by default; use <code>--format no-group</code> to disable it. (default: <code>[&quot;group&quot;]</code>)</td>
+    <td>Modify the output formatting or show additional information. Specify one or more comma-delimited values: dep, group, ownerChanged, repo, changelog, time, lines, installedVersion, cooldown. <code>group</code> is the only value included by default; use <code>--format no-group</code> to disable it. (default: <code>[&quot;group&quot;]</code>)</td>
   </tr>
   <tr>
     <td>-g, --global</td>
@@ -717,6 +717,7 @@ Modify the output formatting or show additional information. Specify one or more
   <tr><td>lines</td><td>Prints name@version on separate lines. Useful for piping to npm install.</td></tr>
   <tr><td>ownerChanged</td><td>Shows if the package owner has changed.</td></tr>
   <tr><td>repo</td><td>Infers and displays links to the package's source code repository. Requires packages to be installed.</td></tr>
+  <tr><td>changelog</td><td>Infers and displays a best-effort link to the release notes or changelog of each upgrade from the installed package's metadata, without extra requests. Requires packages to be installed.</td></tr>
   <tr><td>diff</td><td>Display link to compare the changes between package versions.</td></tr>
   <tr><td>time</td><td>Shows the publish time of each upgrade.</td></tr>
   <tr><td>cooldown</td><td>Shows a list of packages that were skipped due to the --cooldown threshold.</td></tr>
