@@ -19,6 +19,12 @@ When filing an issue, please include:
 
 This project is **pure ESM**, built with Vite. CJS consumers can still load it via Node's `require(ESM)`.
 
+Install the locked dependencies from the repository root before running tests or invoking the CLI from source:
+
+```sh
+npm ci
+```
+
 ### Running Tests
 
 ```sh
@@ -35,11 +41,10 @@ The Vite Build bundles all dependencies for efficiency. Source maps are generate
 - `build/index.js.map` - index source map
 - `build/chunks/*.map` - Chunk source maps
 
-To execute npm-check-updates with an accurate stack trace using the original TypeScript source code, run:
+To get stack traces that point directly to the TypeScript source, run the CLI from the repository root without building it first. Replace `--version` with the arguments that reproduce the problem:
 
 ```sh
-git clone https://github.com/raineorshine/npm-check-updates /MY_PROJECTS
-node /MY_PROJECTS/npm-check-updates/src/bin/cli.ts
+node src/bin/cli.ts --version
 ```
 
 ## Design Guidelines
