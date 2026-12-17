@@ -7,6 +7,7 @@ import spawnCommand from '../lib/spawnCommand.ts'
 import { type Index } from '../types/IndexType.ts'
 import { type NpmOptions } from '../types/NpmOptions.ts'
 import { type Options } from '../types/Options.ts'
+import { type DependencyMetadata } from '../types/PackageManager.ts'
 import { type SpawnPleaseOptions } from '../types/SpawnPleaseOptions.ts'
 import { type SpawnResult } from '../types/SpawnResult.ts'
 import { type Version } from '../types/Version.ts'
@@ -144,25 +145,43 @@ export const packageAuthorChanged = async (
 }
 
 /**
+ * Fetches dependencies, peerDependencies, and peerDependenciesMeta for a specific package version or range.
+ *
+ * @param packageName
+ * @param version
+ * @param [options]
+ * @returns Promised dependency metadata
+ */
+export const getDependencyMetadata = async (
+  packageName: string,
+  version: Version,
+  options: Options = {},
+): Promise<DependencyMetadata> => {
+  const manifest = await bunInfo<DependencyMetadata>(`${packageName}@${version}`, undefined, {
+    cwd: options.cwd,
+  })
+  // bunInfo resolves to null when the lookup fails, which is not the same as having no peer dependencies
+  if (!manifest) throw new Error(`Could not read the manifest of ${packageName}@${version} from bun`)
+  return {
+    dependencies: manifest.dependencies || {},
+    peerDependencies: manifest.peerDependencies || {},
+    peerDependenciesMeta: manifest.peerDependenciesMeta || {},
+  }
+}
+
+/**
  * Fetches the list of peer dependencies for a specific package version.
  *
  * @param packageName
  * @param version
- * @param spawnOptions
+ * @param [options]
  * @returns Promised {packageName: version} collection
  */
 export const getPeerDependencies = async (
   packageName: string,
   version: Version,
   options: Options = {},
-): Promise<Index<Version>> => {
-  const manifest = await bunInfo<{ peerDependencies?: Index<Version> }>(`${packageName}@${version}`, undefined, {
-    cwd: options.cwd,
-  })
-  // bunInfo resolves to null when the lookup fails, which is not the same as having no peer dependencies
-  if (!manifest) throw new Error(`Could not read the manifest of ${packageName}@${version} from bun`)
-  return manifest.peerDependencies || {}
-}
+): Promise<Index<Version>> => (await getDependencyMetadata(packageName, version, options)).peerDependencies || {}
 
 /**
  * Fetches the engines list from the registry for a specific package version.

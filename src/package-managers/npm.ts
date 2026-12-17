@@ -25,6 +25,7 @@ import { type NativeCooldown } from '../types/NativeCooldown.ts'
 import { type NpmConfig } from '../types/NpmConfig.ts'
 import { type NpmOptions } from '../types/NpmOptions.ts'
 import { type Options } from '../types/Options.ts'
+import { type DependencyMetadata } from '../types/PackageManager.ts'
 import { type Packument } from '../types/Packument.ts'
 import { type SpawnPleaseOptions } from '../types/SpawnPleaseOptions.ts'
 import { type SpawnResult } from '../types/SpawnResult.ts'
@@ -840,14 +841,21 @@ npmApi.fetchUpgradedPackumentMemo = memoize(fetchUpgradedPackument, {
     npmConfigLocal,
     npmConfigWorkspaceProject,
   ]: Parameters<typeof fetchUpgradedPackument>) => {
-    // packageFile varies by cwd in workspaces/deep mode, so we do not want to memoize on that
-    const { packageFile: _, ...optionsWithoutPackageFile } = options
+    // packageFile varies by cwd in workspaces/deep mode, and internal peer state does not affect
+    // registry responses, so exclude them from the memoization key
+    const {
+      packageFile: _packageFile,
+      listedPackages: _listedPackages,
+      peerDependencies: _peerDependencies,
+      peerDependenciesFailed: _peerDependenciesFailed,
+      ...optionsForMemo
+    } = options
     return JSON.stringify([
       packageName,
       fields,
       // currentVersion only changes the behavior of fetchUpgradedPackument when it short circuits
       isUnfetchable(currentVersion),
-      optionsWithoutPackageFile,
+      optionsForMemo,
       // make sure retries do not get memoized
       retried,
       npmConfigLocal,
@@ -989,11 +997,60 @@ export const greatest: GetVersion = async (
 }
 
 /**
+ * Fetches dependencies, peerDependencies, and peerDependenciesMeta for a specific package version or range.
+ *
+ * @param packageName
+ * @param version   An exact version or a range, in which case the highest matching version is used.
+ * @param options
+ * @param npmConfigLocal
+ * @returns Promised dependency metadata
+ */
+export const getDependencyMetadata = async (
+  packageName: string,
+  version: Version,
+  options: Options = {},
+  npmConfigLocal?: NpmConfig,
+): Promise<DependencyMetadata> => {
+  const npmConfig = npmApi.findNpmConfig()
+  // merge the project/cwd .npmrc so a scoped private registry is respected, like the main fetch path
+  const npmConfigMerged = mergeNpmConfigs({ npmConfigUser: { ...npmConfig }, npmConfigLocal }, options)
+
+  // an exact version can be read straight from the version manifest
+  if (nodeSemver.valid(version)) {
+    const manifest = await fetchPartialPackument(
+      packageName,
+      ['dependencies', 'peerDependencies', 'peerDependenciesMeta'],
+      null,
+      npmConfigMerged,
+      version,
+    )
+    return {
+      version,
+      dependencies: manifest.dependencies || {},
+      peerDependencies: manifest.peerDependencies || {},
+      peerDependenciesMeta: manifest.peerDependenciesMeta || {},
+    }
+  }
+
+  // a range needs the version list to resolve the highest match, matching `npm view pkg@range`
+  const packument = await fetchPartialPackument(packageName, ['versions'], null, npmConfigMerged)
+  const resolved = nodeSemver.maxSatisfying(Object.keys(packument.versions ?? {}), version)
+  const manifest = resolved ? packument.versions?.[resolved] : undefined
+  return {
+    version: resolved ?? undefined,
+    dependencies: manifest?.dependencies || {},
+    peerDependencies: manifest?.peerDependencies || {},
+    peerDependenciesMeta: manifest?.peerDependenciesMeta || {},
+  }
+}
+
+/**
  * Fetches the list of peer dependencies for a specific package version.
  *
  * @param packageName
  * @param version   An exact version or a range, in which case the highest matching version is used.
  * @param options
+ * @param npmConfigLocal
  * @returns Promised {packageName: version} collection
  */
 export const getPeerDependencies = async (
@@ -1001,22 +1058,8 @@ export const getPeerDependencies = async (
   version: Version,
   options: Options = {},
   npmConfigLocal?: NpmConfig,
-): Promise<Index<Version>> => {
-  const npmConfig = npmApi.findNpmConfig()
-  // merge the project/cwd .npmrc so a scoped private registry is respected, like the main fetch path
-  const npmConfigMerged = mergeNpmConfigs({ npmConfigUser: { ...npmConfig }, npmConfigLocal }, options)
-
-  // an exact version can be read straight from the version manifest
-  if (nodeSemver.valid(version)) {
-    const manifest = await fetchPartialPackument(packageName, ['peerDependencies'], null, npmConfigMerged, version)
-    return manifest.peerDependencies || {}
-  }
-
-  // a range needs the version list to resolve the highest match, matching `npm view pkg@range`
-  const packument = await fetchPartialPackument(packageName, ['versions'], null, npmConfigMerged)
-  const resolved = nodeSemver.maxSatisfying(Object.keys(packument.versions ?? {}), version)
-  return (resolved && packument.versions?.[resolved]?.peerDependencies) || {}
-}
+): Promise<Index<Version>> =>
+  (await getDependencyMetadata(packageName, version, options, npmConfigLocal)).peerDependencies || {}
 
 /**
  * Fetches all dist-tags published for a package.

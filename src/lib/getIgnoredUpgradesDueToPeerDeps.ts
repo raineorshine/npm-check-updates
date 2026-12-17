@@ -5,6 +5,8 @@ import { type Options } from '../types/Options.ts'
 import { type Version } from '../types/Version.ts'
 import { type VersionSpec } from '../types/VersionSpec.ts'
 import getPeerDependenciesFromRegistry from './getPeerDependenciesFromRegistry.ts'
+import listedDependencies from './listedDependencies.ts'
+import { peersOf, satisfiesPeer } from './peerPaths.ts'
 import upgradePackageDefinitions from './upgradePackageDefinitions.ts'
 import { isWildcard } from './version-util.ts'
 
@@ -40,6 +42,7 @@ export async function getIgnoredUpgradesDueToPeerDeps(
       }),
     ),
     options,
+    listedDependencies(current, options),
   )
 
   const ignored: Index<IgnoredUpgradeDueToPeerDeps> = {}
@@ -60,15 +63,15 @@ export async function getIgnoredUpgradesDueToPeerDeps(
     }
 
     if (Object.keys(reason).length === 0) {
-      const peersOfPkg = upgradedPeerDependenciesLatest?.[pkgName] || {}
-      for (const [peer, peerSpec] of Object.entries(peersOfPkg)) {
-        if (
-          upgradedPackagesWithPeerRestriction[peer] &&
-          // Non-semver specs like catalog: references cannot be compared; treat as compatible
-          !!semver.validRange(upgradedPackagesWithPeerRestriction[peer]) &&
-          !(!semver.validRange(peerSpec) || semver.intersects(upgradedPackagesWithPeerRestriction[peer], peerSpec))
-        ) {
-          reason[pkgName] = `${peer} ${peerSpec}`
+      // includes the peers of any transitive dependencies the upgraded version brings in
+      for (const [peerKey, peers] of peersOf(upgradedPeerDependenciesLatest, pkgName)) {
+        for (const [peer, peerSpec] of Object.entries(peers)) {
+          if (
+            upgradedPackagesWithPeerRestriction[peer] &&
+            !satisfiesPeer(upgradedPackagesWithPeerRestriction[peer], peerSpec)
+          ) {
+            reason[peerKey] = `${peer} ${peerSpec}`
+          }
         }
       }
     }

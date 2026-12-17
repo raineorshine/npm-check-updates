@@ -13,7 +13,9 @@ export interface Packument {
   // fullMetadata only
   // TODO: store only the time of the latest version?
   time?: Index<string>
+  dependencies?: Index<Version>
   peerDependencies?: Index<Version>
+  peerDependenciesMeta?: Index<{ optional?: boolean }>
   version: Version
   versions: Index<
     Omit<Packument, 'versions'> & {

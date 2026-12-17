@@ -2,6 +2,7 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import memoize from 'fast-memoize'
+import nodeSemver from 'semver'
 import { parse as parseYaml } from 'yaml'
 import exists from '../lib/exists.ts'
 import findLockfile from '../lib/findLockfile.ts'
@@ -16,6 +17,7 @@ import { type NativeCooldown } from '../types/NativeCooldown.ts'
 import { type NpmConfig } from '../types/NpmConfig.ts'
 import { type NpmOptions } from '../types/NpmOptions.ts'
 import { type Options } from '../types/Options.ts'
+import { type DependencyMetadata } from '../types/PackageManager.ts'
 import { type SpawnOptions } from '../types/SpawnOptions.ts'
 import { type SpawnPleaseOptions } from '../types/SpawnPleaseOptions.ts'
 import { type SpawnResult } from '../types/SpawnResult.ts'
@@ -359,6 +361,101 @@ const getYarnVersion = memoize(async (spawnOptions: SpawnOptions): Promise<strin
 })
 
 /**
+ * Resolves a range to the highest matching published version, since yarn v1 info only reads exact versions and tags.
+ *
+ * @param packageName
+ * @param version
+ * @param spawnOptions
+ * @returns Promised exact version
+ */
+const resolveYarnV1Version = async (
+  packageName: string,
+  version: Version,
+  spawnOptions: SpawnOptions,
+): Promise<Version> => {
+  // a dist-tag is left for yarn to resolve, as before
+  if (nodeSemver.valid(version) || !nodeSemver.validRange(version)) return version
+  const args = ['--json', 'info', packageName, 'versions']
+  const { stdout } = await spawnCommand('yarn', args, { rejectOnError: false }, spawnOptions)
+  if (!stdout) throw new Error(`No response from "yarn ${args.join(' ')}"`)
+  const { data } = npm.parseJson<{ data?: unknown }>(extractFirstJsonLine(stdout), { command: args.join(' ') })
+  const resolved = Array.isArray(data) ? nodeSemver.maxSatisfying(data as string[], version) : null
+  if (!resolved) throw new Error(`No version of ${packageName} matches ${version}`)
+  return resolved
+}
+
+/**
+ * Fetches dependencies, peerDependencies, and peerDependenciesMeta for a specific package version or range.
+ *
+ * @param packageName
+ * @param version
+ * @param [options]
+ * @param [spawnOptions]
+ * @returns Promised dependency metadata
+ */
+export const getDependencyMetadata = async (
+  packageName: string,
+  version: Version,
+  options: Options = {},
+  spawnOptions?: SpawnOptions,
+): Promise<DependencyMetadata> => {
+  const yarnSpawnOptions: SpawnOptions = { cwd: options.cwd, ...spawnOptions }
+  const yarnVersion = await getYarnVersion(yarnSpawnOptions)
+  if (yarnVersion.startsWith('1')) {
+    const resolved = await resolveYarnV1Version(packageName, version, yarnSpawnOptions)
+    const args = ['--json', 'info', `${packageName}@${resolved}`]
+    const { stdout } = await spawnCommand('yarn', args, { rejectOnError: false }, yarnSpawnOptions)
+    // yarn exits 0 and prints nothing when the package or version cannot be resolved
+    if (!stdout) throw new Error(`No response from "yarn ${args.join(' ')}"`)
+    const data = npm.parseJson<{ data?: DependencyMetadata }>(extractFirstJsonLine(stdout), {
+      command: args.join(' '),
+    }).data
+    return {
+      dependencies: data?.dependencies || {},
+      peerDependencies: data?.peerDependencies || {},
+      peerDependenciesMeta: data?.peerDependenciesMeta || {},
+    }
+  } else {
+    const args = [
+      '--json',
+      'npm',
+      'info',
+      `${packageName}@${version}`,
+      '--fields',
+      'dependencies,peerDependencies,peerDependenciesMeta',
+    ]
+    const { stdout } = await spawnCommand('yarn', args, { rejectOnError: false }, yarnSpawnOptions)
+    if (!stdout) {
+      throw new Error(`No response from "yarn ${args.join(' ')}"`)
+    }
+    let parsed: { type?: string; data?: string } & DependencyMetadata
+    try {
+      parsed = npm.parseJson(stdout, { command: args.join(' ') })
+    } catch (parseError) {
+      let first: ({ type?: string; data?: string } & DependencyMetadata) | undefined
+      try {
+        first = npm.parseJson(extractFirstJsonLine(stdout), { command: args.join(' ') })
+      } catch {}
+
+      if (!first) throw parseError
+      // report the lookup as failed rather than as a package with no peer dependencies
+      if (first.type === 'error') {
+        throw new Error(`yarn ${args.join(' ')}: ${first.data ?? 'lookup failed'}`, { cause: parseError })
+      }
+      parsed = first
+    }
+    if (parsed.type === 'error') {
+      throw new Error(`yarn ${args.join(' ')}: ${parsed.data ?? 'lookup failed'}`)
+    }
+    return {
+      dependencies: parsed.dependencies || {},
+      peerDependencies: parsed.peerDependencies || {},
+      peerDependenciesMeta: parsed.peerDependenciesMeta || {},
+    }
+  }
+}
+
+/**
  * Fetches the list of peer dependencies for a specific package version.
  *
  * @param packageName
@@ -376,7 +473,8 @@ export const getPeerDependencies = async (
   const yarnSpawnOptions: SpawnOptions = { cwd: options.cwd, ...spawnOptions }
   const yarnVersion = await getYarnVersion(yarnSpawnOptions)
   if (yarnVersion.startsWith('1')) {
-    const args = ['--json', 'info', `${packageName}@${version}`, 'peerDependencies']
+    const resolved = await resolveYarnV1Version(packageName, version, yarnSpawnOptions)
+    const args = ['--json', 'info', `${packageName}@${resolved}`, 'peerDependencies']
     const { stdout } = await spawnCommand('yarn', args, { rejectOnError: false }, yarnSpawnOptions)
     // yarn exits 0 and prints nothing when the package or version cannot be resolved, while a
     // package with no peer dependencies still prints an inspect line

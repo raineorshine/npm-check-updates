@@ -14,6 +14,8 @@ export type Options = RunOptions & {
   cli?: boolean
   distTag?: string
   json?: boolean
+  // Every package listed in the package file, including those excluded from the upgrade
+  listedPackages?: string[]
   nodeEngineVersion?: VersionSpec
   packageData?: string
   peerDependencies?: Index<any>
