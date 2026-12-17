@@ -10,6 +10,14 @@ import { type SpawnResult } from './SpawnResult.ts'
 import { type Version } from './Version.ts'
 import { type VersionSpec } from './VersionSpec.ts'
 
+/** Dependency fields read from a package manifest for peer resolution. */
+export interface DependencyMetadata {
+  version?: Version
+  dependencies?: Index<Version>
+  peerDependencies?: Index<Version>
+  peerDependenciesMeta?: Index<{ optional?: boolean }>
+}
+
 /** The package manager API that ncu uses to fetch versions and meta information for packages. Includes npm and yarn, and others can be added as needed. */
 export interface PackageManager {
   /** Spawns the package manager binary. Only defined for adapters backed by a real package manager. */
@@ -41,6 +49,7 @@ export interface PackageManager {
     options?: Options,
   ) => Promise<boolean>
   getPeerDependencies?: (packageName: string, version: Version, options: Options) => Promise<Index<Version>>
+  getDependencyMetadata?: (packageName: string, version: Version, options: Options) => Promise<DependencyMetadata>
   getDistTags?: (packageName: string, options: Options, npmConfigLocal?: NpmConfig) => Promise<Index<Version>>
   getEngines?: (
     packageName: string,
