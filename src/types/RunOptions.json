@@ -394,6 +394,11 @@
         "workspaces": {
           "type": "boolean",
           "description": "Run on all workspaces. Add `--no-root` to exclude the root project."
+        },
+        "$schema": {
+          "type": "string",
+          "format": "uri-reference",
+          "description": "Schema URI used by editors to validate this configuration file."
         }
       },
       "additionalProperties": false,

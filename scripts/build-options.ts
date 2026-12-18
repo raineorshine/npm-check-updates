@@ -115,6 +115,17 @@ const generateRunOptionsJsonSchema = (): string => {
   }
 
   const schema = createGenerator(config).createSchema(config.type)
+  // This is editor metadata, not an npm-check-updates option.
+  const definition = schema.definitions?.RunOptions
+  if (typeof definition !== 'object' || !definition.properties) {
+    throw new Error('Missing RunOptions properties in the generated schema')
+  }
+  definition.properties.$schema = {
+    type: 'string',
+    format: 'uri-reference',
+    description: 'Schema URI used by editors to validate this configuration file.',
+  }
+
   return JSON.stringify(schema, null, 2)
 }
 
