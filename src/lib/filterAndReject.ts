@@ -54,7 +54,20 @@ function composeFilter(
   }
   // raw RegExp
   else if (filterPattern instanceof RegExp) {
-    predicate = (dependencyName: string) => filterPattern.test(dependencyName)
+    if (
+      (filterPattern.global || filterPattern.sticky) &&
+      filterPattern.test === RegExp.prototype.test &&
+      filterPattern.exec === RegExp.prototype.exec
+    ) {
+      // RegExp.test advances lastIndex. Keep each match independent without mutating the caller's regex.
+      const regexp = new RegExp(filterPattern)
+      predicate = (dependencyName: string) => {
+        regexp.lastIndex = 0
+        return regexp.test(dependencyName)
+      }
+    } else {
+      predicate = (dependencyName: string) => filterPattern.test(dependencyName)
+    }
   }
   // function
   else if (typeof filterPattern === 'function') {
