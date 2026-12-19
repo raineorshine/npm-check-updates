@@ -128,6 +128,14 @@ describe('getCurrentDependencies', () => {
       })
     })
 
+    it('apply sticky regexes independently without changing their lastIndex', () => {
+      const filter = /mo/y
+      filter.lastIndex = 1
+      const deps = { dependencies: { mocha: '1', moment: '2', demo: '3' } }
+      expect(getCurrentDependencies(deps, { filter: [filter] })).toStrictEqual({ mocha: '1', moment: '2' })
+      expect(filter.lastIndex).toBe(1)
+    })
+
     it('filter org dependencies by regex', () => {
       const deps = {
         dependencies: {
@@ -269,6 +277,18 @@ describe('getCurrentDependencies', () => {
         chalk: '^1.1.0',
         bluebird: '^1.0.0',
       })
+    })
+
+    it('reject consecutive matches of a global regex', () => {
+      const deps = { dependencies: { 'lodash.map': '1', 'lodash.filter': '2', mocha: '3' } }
+      expect(getCurrentDependencies(deps, { reject: /^lodash\./g })).toStrictEqual({ mocha: '3' })
+    })
+
+    it('preserve custom regex matching when rejecting dependencies', () => {
+      const reject = /mocha/g
+      reject.test = name => name === 'lodash'
+      const deps = { dependencies: { lodash: '1', mocha: '2' } }
+      expect(getCurrentDependencies(deps, { reject })).toStrictEqual({ mocha: '2' })
     })
 
     it('reject dependencies by function', () => {
