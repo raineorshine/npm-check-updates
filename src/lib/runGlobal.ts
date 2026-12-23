@@ -3,6 +3,7 @@ import { type Index } from '../types/IndexType.ts'
 import { type Options } from '../types/Options.ts'
 import getCooldownInfo from './getCooldownInfo.ts'
 import getInstalledPackages from './getInstalledPackages.ts'
+import keyValueBy from './keyValueBy.ts'
 import programError from './programError.ts'
 import quoteGlobalPackageSpec from './quoteGlobalPackageSpec.ts'
 import style from './style.ts'
@@ -41,6 +42,7 @@ async function runGlobal(options: Options): Promise<Index<string> | void> {
   const [upgraded, latest] = await upgradePackageDefinitions(globalPackages, options)
   print(options, latest, 'verbose')
 
+  const errors = keyValueBy(latest, (key, result) => (result.error ? { [key]: result.error } : null))
   const { time, skippedByCooldown, numCooldown } = getCooldownInfo(latest)
 
   const upgradedPackageNames = Object.keys(upgraded)
@@ -51,6 +53,7 @@ async function runGlobal(options: Options): Promise<Index<string> | void> {
     latest,
     numCooldown,
     total: upgradedPackageNames.length,
+    errors,
     time,
   })
 
