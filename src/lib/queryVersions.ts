@@ -1,6 +1,7 @@
 import pMap from 'p-map'
 import { parseRange } from 'semver-utils'
 import packageManagers from '../package-managers/index.ts'
+import { isUnfetchable } from '../package-managers/npm.ts'
 import { type GetVersion } from '../types/GetVersion.ts'
 import { type Index } from '../types/IndexType.ts'
 import { type Options } from '../types/Options.ts'
@@ -124,7 +125,9 @@ async function queryVersions(packageMap: Index<VersionSpec>, options: Options = 
         }
 
         // This might happen if a (private) package cannot be accessed due to a missing or invalid token.
-        versionResult = { error: err?.body?.error || String(err) }
+        // Some registries send an object with the message instead of the message.
+        const message = err?.body?.error?.message ?? err?.body?.error
+        versionResult = { error: (typeof message === 'string' && message) || String(err) }
       }
     }
 
@@ -156,6 +159,21 @@ async function queryVersions(packageMap: Index<VersionSpec>, options: Options = 
         }
       : null,
   )
+
+  // Exit with an error if every registry lookup of the run failed, as nothing was checked then. An unfetchable spec such
+  // as * says nothing about the registry, but a lookup that finds no version, e.g. for a missing dist-tag, reached it.
+  // With --deep this is called for each package file, and one successful lookup in any of them is enough.
+  const lookups = versionResultList.filter((_, i) => {
+    const spec = packageMap[packageList[i]]
+    return !isUnfetchable(parseNpmAlias(spec)?.[1] ?? spec)
+  })
+  if (options.cli && lookups.length > 0) {
+    if (lookups.every(({ error }) => error)) {
+      process.exitCode ??= 1
+    } else {
+      process.exitCode = 0
+    }
+  }
 
   return versionResultObject
 }

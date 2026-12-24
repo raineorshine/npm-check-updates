@@ -62,7 +62,7 @@ const isCleanVersion = (version: Version | undefined): version is Version =>
   !!version && version.trim() === version && !!nodeSemver.valid(version)
 
 /** Returns true if there is no registry version to fetch for the spec: a non-semver spec (e.g. a git url) or a pure wildcard. */
-const isUnfetchable = (version: Version) =>
+export const isUnfetchable = (version: Version) =>
   version && (!nodeSemver.validRange(version) || versionUtil.isWildcard(version))
 
 /** Fetches a packument or dist-tag from the npm registry. */

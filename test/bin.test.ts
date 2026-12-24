@@ -104,6 +104,51 @@ describe('bin', () => {
     stub.restore()
   })
 
+  it('exit with error if every version lookup fails', async () => {
+    // a dependency without a stubbed version makes the lookup fail
+    const stub = stubVersions({}, { spawn: true })
+    const stdin = JSON.stringify({ dependencies: { express: '1', react: '18', local: 'workspace:*' } })
+    await expect(spawn('node', [bin, '--stdin'], { stdin })).rejects.toThrow()
+    await expect(spawn('node', [bin, '--stdin', '--errorLevel', '2'], { stdin })).rejects.toThrow()
+    stub.restore()
+  })
+
+  it('do not exit with error if only some version lookups fail', async () => {
+    const stub = stubVersions({ express: '99.9.9' }, { spawn: true })
+    const { stdout } = await spawn('node', [bin, '--stdin'], {
+      stdin: JSON.stringify({ dependencies: { express: '1', react: '18' } }),
+    })
+    expect(stdout).toContain('no mock version was supplied for react')
+    stub.restore()
+  })
+
+  it('do not exit with error if the other lookups find no version for the dist-tag', async () => {
+    const stub = stubVersions({ express: { version: '4.0.0', 'dist-tags': { latest: '4.0.0' } } }, { spawn: true })
+    const { stdout } = await spawn('node', [bin, '--stdin', '--target', '@next'], {
+      stdin: JSON.stringify({ dependencies: { express: '1', react: '18' } }),
+    })
+    expect(stdout).toContain('no mock version was supplied for react')
+    stub.restore()
+  })
+
+  it('do not exit with error if the version lookups fail for only some package files', async () => {
+    const stub = stubVersions({ express: '99.9.9' }, { spawn: true })
+    const tempDir = await makeTempDir()
+    try {
+      for (const [dir, dep] of Object.entries({ a: 'react', b: 'express', c: 'react' })) {
+        await fs.mkdir(path.join(tempDir, dir))
+        await fs.writeFile(path.join(tempDir, dir, 'package.json'), JSON.stringify({ dependencies: { [dep]: '1' } }))
+      }
+      const { stdout } = await spawn('node', [bin, '--deep'], {}, { cwd: tempDir })
+      expect(stdout).toContain('no mock version was supplied for react')
+      await fs.rm(path.join(tempDir, 'b'), { recursive: true })
+      await expect(spawn('node', [bin, '--deep'], {}, { cwd: tempDir })).rejects.toThrow()
+    } finally {
+      await removeDir(tempDir)
+      stub.restore()
+    }
+  })
+
   it('fall back to package.json search when receiving empty content on stdin', async () => {
     const stub = stubVersions('99.9.9', { spawn: true })
     const { stdout } = await spawn('node', [bin, '--stdin'])
