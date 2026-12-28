@@ -123,7 +123,7 @@
     "semver": "^7.8.5",
     "semver-utils": "^1.1.4",
     "spawn-please": "^4.0.0",
-    "ts-json-schema-generator": "^2.10.0",
+    "ts-json-schema-generator": "^3.0.0",
     "typescript": "^6.0.3",
     "unplugin-dts": "^1.1.2",
     "untildify": "^6.0.0",
