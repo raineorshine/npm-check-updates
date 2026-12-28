@@ -194,6 +194,10 @@ const extendedHelpFormat: ExtendedHelp = ({ markdown }) => {
       ['lines', 'Prints name@version on separate lines. Useful for piping to npm install.'],
       ['ownerChanged', `Shows if the package owner has changed.`],
       ['repo', `Infers and displays links to the package's source code repository. Requires packages to be installed.`],
+      [
+        'changelog',
+        `Infers and displays a best-effort link to the release notes or changelog of each upgrade from the installed package's metadata, without extra requests. Requires packages to be installed.`,
+      ],
       ['diff', `Display link to compare the changes between package versions.`],
       ['time', 'Shows the publish time of each upgrade.'],
       ['cooldown', 'Shows a list of packages that were skipped due to the --cooldown threshold.'],
@@ -816,7 +820,7 @@ const cliOptions: CLIOption[] = [
     long: 'format',
     arg: 'value',
     description:
-      'Modify the output formatting or show additional information. Specify one or more comma-delimited values: dep, group, ownerChanged, repo, time, lines, installedVersion, cooldown. `group` is the only value included by default; use `--format no-group` to disable it.',
+      'Modify the output formatting or show additional information. Specify one or more comma-delimited values: dep, group, ownerChanged, repo, changelog, time, lines, installedVersion, cooldown. `group` is the only value included by default; use `--format no-group` to disable it.',
     parse: value => {
       if (typeof value !== 'string') return value
       const values = value.split(/,|\s/).filter(Boolean)
@@ -833,6 +837,7 @@ const cliOptions: CLIOption[] = [
       'homepage',
       'ownerChanged',
       'repo',
+      'changelog',
       'diff',
       'time',
       'lines',

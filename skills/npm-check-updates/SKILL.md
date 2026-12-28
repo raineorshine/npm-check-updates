@@ -65,7 +65,7 @@ ncu -x typescript,eslint
 | `-j, --jsonAll`            | Output the new full `package.json`.                                                                                               |
 | `--jsonDeps`               | Like `--jsonAll` but only the dependency fields.                                                                                  |
 | `--jsonUpgraded`           | Output the upgraded dependencies as JSON.                                                                                         |
-| `--format <value>`         | Comma list: `dep`, `group`, `ownerChanged`, `repo`, `time`, `lines`, `installedVersion`, `cooldown`.                              |
+| `--format <value>`         | Comma list: `dep`, `group`, `ownerChanged`, `repo`, `changelog`, `time`, `lines`, `installedVersion`, `cooldown`.                 |
 | `-l, --loglevel <n>`       | `silent`, `error`, `minimal`, `warn` (default), `info`, `verbose`, `silly`.                                                       |
 | `-e, --errorLevel <n>`     | `1` (default) or `2`. `2` is CI-friendly: exit 0 when nothing needs updating.                                                     |
 | `--cache`                  | Cache registry lookups. Default file: `~/.ncu-cache.json`. Default TTL: 10 minutes.                                               |
