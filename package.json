@@ -74,7 +74,7 @@
     "@eslint/js": "^10.0.1",
     "@microsoft/api-extractor": "^7.61.2",
     "@streamparser/json": "^0.0.26",
-    "@trivago/prettier-plugin-sort-imports": "^6.0.3",
+    "@trivago/prettier-plugin-sort-imports": "^7.0.0",
     "@types/bun": "^1.5.0",
     "@types/hosted-git-info": "^3.0.5",
     "@types/ini": "^4.1.1",
