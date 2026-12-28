@@ -113,7 +113,7 @@
     "markdown-it": "^15.2.0",
     "markdownlint-cli2": "^0.25.0",
     "npm-registry-fetch": "^20.0.2",
-    "npm-run-all2": "^9.0.3",
+    "npm-run-all2": "^9.1.0",
     "p-map": "^7.1.2",
     "parse-github-url": "^1.0.4",
     "picomatch": "^4.0.7",
