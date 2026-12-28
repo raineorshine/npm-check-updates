@@ -92,6 +92,34 @@ workspaces:
 
       expect(JSON.parse(result).workspaces.catalog.react).toBe('19.0.0')
     })
+
+    it('upgrades packageManager and devEngines in a package.json with a bun catalog', async () => {
+      const json = JSON.stringify(
+        {
+          name: 'x',
+          workspaces: { packages: ['packages/*'], catalog: { react: '18.0.0' } },
+          packageManager: 'bun@1.0.0',
+          devEngines: { packageManager: { name: 'bun', version: '1.0.0' } },
+        },
+        null,
+        2,
+      )
+      const pkgFile = path.join(tempDir, 'package.json')
+      await fs.writeFile(pkgFile, json)
+
+      const result = await upgradePackageData(
+        json,
+        { bun: '1.0.0', react: '18.0.0' },
+        { bun: '1.1.0', react: '19.0.0' },
+        { dep: ['prod', 'dev', 'packageManager', 'devEngines'] },
+        pkgFile,
+      )
+
+      const parsed = JSON.parse(result)
+      expect(parsed.workspaces.catalog.react).toBe('19.0.0')
+      expect(parsed.packageManager).toBe('bun@1.1.0')
+      expect(parsed.devEngines.packageManager.version).toBe('1.1.0')
+    })
   })
 
   it('upgrade a section written with whitespace before the colon', async () => {
