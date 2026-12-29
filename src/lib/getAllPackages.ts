@@ -98,9 +98,14 @@ async function getWorkspacePackageInfos(
   const { pkgData, pkgPath } = await findPackage({ ...options, packageFile: rootPackageFile, loglevel: 'silent' })
   const rootPkg: PackageFile = typeof pkgData === 'string' ? JSON.parse(pkgData) : pkgData
 
-  const workspacesObject =
-    rootPkg.workspaces || (await readYamlSibling<PnpmWorkspaces>(pkgPath || '', 'pnpm-workspace.yaml'))
-  const workspaces = Array.isArray(workspacesObject) ? workspacesObject : workspacesObject?.packages
+  const pnpmWorkspace = rootPkg.workspaces
+    ? null
+    : await readYamlSibling<PnpmWorkspaces>(pkgPath || '', 'pnpm-workspace.yaml')
+  const workspacesObject = rootPkg.workspaces || pnpmWorkspace
+  // pnpm allows a pnpm-workspace.yaml without `packages` (a single-package repo with a catalog): no workspaces
+  const workspaces = Array.isArray(workspacesObject)
+    ? workspacesObject
+    : (workspacesObject?.packages ?? (pnpmWorkspace ? [] : undefined))
 
   if (!workspaces) {
     programError(

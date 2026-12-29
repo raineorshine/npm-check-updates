@@ -634,6 +634,34 @@ catalog:
         }
       })
 
+      it('update pnpm catalog dependencies of a single-package repo without packages in pnpm-workspace.yaml', async () => {
+        const tempDir = await makeTempDir()
+        try {
+          await fs.writeFile(
+            path.join(tempDir, 'package.json'),
+            JSON.stringify({ dependencies: { 'ncu-test-v2': 'catalog:' } }),
+            'utf-8',
+          )
+          await fs.writeFile(path.join(tempDir, 'pnpm-workspace.yaml'), "catalog:\n  ncu-test-v2: '1.0.0'\n", 'utf-8')
+          await fs.writeFile(path.join(tempDir, 'pnpm-lock.yaml'), '', 'utf-8')
+
+          const { stdout, stderr } = await spawn(
+            'node',
+            [bin, '--jsonAll', '--workspaces'],
+            { rejectOnError: false },
+            { cwd: tempDir },
+          )
+
+          expect(stderr).toBe('')
+          expect(JSON.parse(stdout)).toStrictEqual({
+            'pnpm-workspace.yaml': { catalog: { 'ncu-test-v2': '2.0.0' } },
+            'package.json': { dependencies: { 'ncu-test-v2': 'catalog:' } },
+          })
+        } finally {
+          await removeDir(tempDir)
+        }
+      })
+
       it('do not throw on valid package protocols when target is not "latest"', async () => {
         const tempDir = await makeTempDir()
         try {
