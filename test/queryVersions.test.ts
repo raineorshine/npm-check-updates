@@ -39,6 +39,22 @@ describe('queryVersions', () => {
     stub.restore()
   })
 
+  it('error object of a registry should be handled', async () => {
+    const stub = stubVersions(() => {
+      throw Object.assign(new Error('403 Forbidden'), { body: { error: { code: 403, message: 'Permission denied' } } })
+    })
+
+    const result = await queryVersions({ async: '1.5.1' }, { loglevel: 'silent' })
+    expect(result).toStrictEqual({
+      async: {
+        error: 'Permission denied',
+        version: null,
+      },
+    })
+
+    stub.restore()
+  })
+
   it('gateway timeouts report the number of retry attempts', async () => {
     const stub = stubVersions(() => {
       throw new Error('E504 Gateway Timeout')
