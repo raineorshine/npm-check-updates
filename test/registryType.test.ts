@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest'
 import ncu from '../src/index.ts'
 
 describe('staticRegistry', () => {
-  it('upgrade to the version specified in the static registry file', async () => {
+  it.each(['npm', 'deno'] as const)('uses the static registry file with packageManager %s', async packageManager => {
     const output = await ncu({
+      packageManager,
       packageData: {
         dependencies: {
           'ncu-test-v2': '1.0.0',

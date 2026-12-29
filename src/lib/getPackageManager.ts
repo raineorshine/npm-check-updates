@@ -13,11 +13,13 @@ import programError from './programError.ts'
  * @returns
  */
 function getPackageManager(options: Options, name: Maybe<string>): PackageManager {
+  if (options.registryType === 'json') {
+    return packageManagers.staticRegistry
+  }
+
   // default to npm
   if (!name || name === 'deno') {
     return packageManagers.npm
-  } else if (options.registryType === 'json') {
-    return packageManagers.staticRegistry
   }
 
   if (!packageManagers[name]) {
