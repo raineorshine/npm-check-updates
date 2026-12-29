@@ -76,7 +76,7 @@
     "@streamparser/json": "^0.0.26",
     "@trivago/prettier-plugin-sort-imports": "^6.0.3",
     "@types/bun": "^1.5.0",
-    "@types/hosted-git-info": "^3.0.5",
+    "@types/hosted-git-info": "^10.1.0",
     "@types/ini": "^4.1.1",
     "@types/node": "^26.6.12",
     "@types/npm-registry-fetch": "^8.0.9",
