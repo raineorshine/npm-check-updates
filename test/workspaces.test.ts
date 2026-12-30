@@ -634,6 +634,82 @@ catalog:
         }
       })
 
+      it('ignore an empty named pnpm catalog', async () => {
+        const tempDir = await makeTempDir()
+        const stub = stubVersions({ 'ncu-test-v2': '2.0.0' }, { spawn: true })
+        try {
+          await fs.writeFile(path.join(tempDir, 'package.json'), '{}', 'utf-8')
+          await fs.writeFile(
+            path.join(tempDir, 'pnpm-workspace.yaml'),
+            `packages:\n  - 'packages/**'\n\ncatalog:\n  ncu-test-v2: '1.0.0'\n\ncatalogs:\n  empty:\n`,
+            'utf-8',
+          )
+          await fs.writeFile(path.join(tempDir, 'pnpm-lock.yaml'), '', 'utf-8')
+
+          const { stdout } = await spawn(
+            'node',
+            [bin, '--jsonUpgraded', '--workspaces', '-p', 'pnpm'],
+            {},
+            { cwd: tempDir },
+          )
+
+          expect(JSON.parse(stdout)['pnpm-workspace.yaml']).toStrictEqual({ 'ncu-test-v2': '2.0.0' })
+        } finally {
+          stub.restore()
+          await removeDir(tempDir)
+        }
+      })
+
+      it('update pnpm catalog dependencies grouped under catalog.entries and catalogs.<name>.entries', async () => {
+        const tempDir = await makeTempDir()
+        const stub = stubVersions({ 'ncu-test-v2': '2.0.0', 'ncu-test-tag': '1.1.0' }, { spawn: true })
+        try {
+          const pnpmWorkspaceData = `packages:
+  - 'packages/**'
+
+catalog:
+  unused: prune
+  entries:
+    ncu-test-v2: '1.0.0'
+
+catalogs:
+  test:
+    unused: ignore
+    entries:
+      ncu-test-tag: '1.0.0'
+`
+
+          await fs.writeFile(path.join(tempDir, 'package.json'), '{}', 'utf-8')
+          await fs.writeFile(path.join(tempDir, 'pnpm-workspace.yaml'), pnpmWorkspaceData, 'utf-8')
+          await fs.writeFile(path.join(tempDir, 'pnpm-lock.yaml'), '', 'utf-8')
+          await fs.mkdir(path.join(tempDir, 'packages/a'), { recursive: true })
+          await fs.writeFile(
+            path.join(tempDir, 'packages/a/package.json'),
+            JSON.stringify({ dependencies: { 'ncu-test-v2': 'catalog:', 'ncu-test-tag': 'catalog:test' } }),
+            'utf-8',
+          )
+
+          const { stderr } = await spawn(
+            'node',
+            [bin, '-u', '--workspaces', '-p', 'pnpm'],
+            { rejectOnError: false },
+            { cwd: tempDir },
+          )
+
+          // only blank lines, no error output
+          expect(stderr.trim()).toBe('')
+          const updatedConfig = await fs.readFile(path.join(tempDir, 'pnpm-workspace.yaml'), 'utf-8')
+          expect(updatedConfig).toBe(
+            pnpmWorkspaceData
+              .replace("ncu-test-v2: '1.0.0'", "ncu-test-v2: '2.0.0'")
+              .replace("ncu-test-tag: '1.0.0'", "ncu-test-tag: '1.1.0'"),
+          )
+        } finally {
+          stub.restore()
+          await removeDir(tempDir)
+        }
+      })
+
       it('do not throw on valid package protocols when target is not "latest"', async () => {
         const tempDir = await makeTempDir()
         try {

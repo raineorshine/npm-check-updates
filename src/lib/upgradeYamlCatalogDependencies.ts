@@ -34,18 +34,8 @@ function isCatalogPath(path: string[]): boolean {
 }
 
 /** Reads the version currently declared at a catalog path. */
-function getCatalogVersion(config: CatalogsConfig, path: string[]): string | undefined {
-  const nestedWorkspaces = config.workspaces && !Array.isArray(config.workspaces) ? config.workspaces : undefined
-
-  return path[0] === 'catalog'
-    ? config.catalog?.[path[1]]
-    : path[0] === 'catalogs'
-      ? config.catalogs?.[path[1]]?.[path[2]]
-      : path[0] === 'workspaces' && path[1] === 'catalog'
-        ? nestedWorkspaces?.catalog?.[path[2]]
-        : path[0] === 'workspaces' && path[1] === 'catalogs'
-          ? nestedWorkspaces?.catalogs?.[path[2]]?.[path[3]]
-          : undefined
+function getCatalogVersion(config: CatalogsConfig, path: string[]): unknown {
+  return path.reduce<unknown>((node, key) => (node as Record<string, unknown> | undefined)?.[key], config)
 }
 
 /**

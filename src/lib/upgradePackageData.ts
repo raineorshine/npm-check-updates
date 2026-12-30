@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { parseDocument } from 'yaml'
-import { type CatalogsConfig, parseCatalogsConfig } from '../types/CatalogConfig.ts'
+import { type Catalog, type CatalogsConfig, getCatalogEntries, parseCatalogsConfig } from '../types/CatalogConfig.ts'
 import { type Index } from '../types/IndexType.ts'
 import { type Maybe } from '../types/Maybe.ts'
 import { type Options } from '../types/Options.ts'
@@ -114,19 +114,20 @@ async function upgradePackageData(
 
       // every place a catalog can live, as the path prefix it is written back to
       const workspacesData = catalogData.workspaces
-      const catalogSources: [string[], Index<VersionSpec> | undefined][] = [
-        ...Object.entries(catalogData.catalogs ?? {}).map(([name, catalog]): [string[], Index<VersionSpec>] => [
+      const catalogSources: [string[], Catalog | undefined][] = [
+        ...Object.entries(catalogData.catalogs ?? {}).map(([name, catalog]): [string[], Catalog] => [
           ['catalogs', name],
           catalog,
         ]),
         [['catalog'], catalogData.catalog],
         ...(workspacesData && !Array.isArray(workspacesData)
           ? ([
-              ...Object.entries(workspacesData.catalogs ?? {}).map(
-                ([name, catalog]): [string[], Index<VersionSpec>] => [['workspaces', 'catalogs', name], catalog],
-              ),
+              ...Object.entries(workspacesData.catalogs ?? {}).map(([name, catalog]): [string[], Catalog] => [
+                ['workspaces', 'catalogs', name],
+                catalog,
+              ]),
               [['workspaces', 'catalog'], workspacesData.catalog],
-            ] as [string[], Index<VersionSpec> | undefined][])
+            ] as [string[], Catalog | undefined][])
           : []),
       ]
 
@@ -134,9 +135,10 @@ async function upgradePackageData(
       const reconstructedUpdates: { path: string[]; newValue: string }[] = []
       for (const [pathPrefix, catalog] of catalogSources) {
         if (!catalog) continue
+        const { entriesPath, entries } = getCatalogEntries(catalog)
         for (const [dep, version] of Object.entries(upgraded)) {
-          if (catalog[dep]) {
-            reconstructedUpdates.push({ path: [...pathPrefix, dep], newValue: version })
+          if (entries[dep]) {
+            reconstructedUpdates.push({ path: [...pathPrefix, ...entriesPath, dep], newValue: version })
           }
         }
       }
