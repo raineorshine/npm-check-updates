@@ -56,6 +56,58 @@ workspaces:
 `)
     })
 
+    it('upgrades packages under `entries` in the grouped pnpm catalog form, leaving the settings alone', async () => {
+      const yaml = `catalog:
+  unused: prune
+  mode: strict
+  entries:
+    react: 18.0.0 # default
+catalogs:
+  react17:
+    unused: ignore
+    entries:
+      react: 17.0.0
+`
+      const pkgFile = path.join(tempDir, 'pnpm-workspace.yaml')
+      await fs.writeFile(pkgFile, yaml)
+
+      const result = await upgradePackageData('', { react: '18.0.0' }, { react: '19.0.0' }, {}, pkgFile)
+
+      expect(result).toBe(`catalog:
+  unused: prune
+  mode: strict
+  entries:
+    react: 19.0.0 # default
+catalogs:
+  react17:
+    unused: ignore
+    entries:
+      react: 19.0.0
+`)
+    })
+
+    it('treats `entries` and `unused` as package names in a flat pnpm catalog', async () => {
+      const yaml = `catalog:
+  entries: 1.0.0
+  unused: 1.0.0
+`
+      const pkgFile = path.join(tempDir, 'pnpm-workspace.yaml')
+      await fs.writeFile(pkgFile, yaml)
+
+      const result = await upgradePackageData(
+        '',
+        { entries: '1.0.0', unused: '1.0.0' },
+        { entries: '2.0.0', unused: '2.0.0' },
+        {},
+        pkgFile,
+      )
+
+      expect(result).toBe(`catalog:
+  entries: 2.0.0
+  unused: 2.0.0
+`)
+    })
+
     it('upgrades catalog dependencies in a package.json, only where the current version matches', async () => {
       const json = JSON.stringify(
         { name: 'x', catalog: { react: '18.0.0' }, catalogs: { legacy: { react: '17.0.0' } } },

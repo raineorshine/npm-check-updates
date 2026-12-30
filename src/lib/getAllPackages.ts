@@ -3,6 +3,7 @@ import path from 'node:path'
 import glob, { type Options as GlobOptions } from 'fast-glob'
 import untildify from 'untildify'
 import { parse as parseYaml } from 'yaml'
+import { type Catalog, getCatalogEntries } from '../types/CatalogConfig.ts'
 import { type Index } from '../types/IndexType.ts'
 import { type Options } from '../types/Options.ts'
 import { type PackageFile } from '../types/PackageFile.ts'
@@ -13,7 +14,7 @@ import findPackage from './findPackage.ts'
 import loadPackageInfoFromFile from './loadPackageInfoFromFile.ts'
 import programError from './programError.ts'
 
-type CatalogSections = { catalog?: Index<VersionSpec>; catalogs?: Index<Index<VersionSpec>> }
+type CatalogSections = { catalog?: Catalog; catalogs?: Index<Catalog> }
 
 /** The shape of a package manager's catalog file (pnpm-workspace.yaml, .yarnrc.yml). */
 type CatalogConfigFile = CatalogSections & {
@@ -41,10 +42,10 @@ const readYamlSibling = async <T>(pkgPath: string, filename: string): Promise<T 
 /** Merges a config's singular `catalog` and plural `catalogs` sections into the accumulated dependencies. */
 const assignCatalogs = (accum: Index<VersionSpec>, config: CatalogSections) => {
   if (config.catalog) {
-    Object.assign(accum, config.catalog)
+    Object.assign(accum, getCatalogEntries(config.catalog).entries)
   }
   if (config.catalogs) {
-    Object.assign(accum, ...Object.values(config.catalogs))
+    Object.assign(accum, ...Object.values(config.catalogs).map(catalog => getCatalogEntries(catalog).entries))
   }
 }
 
